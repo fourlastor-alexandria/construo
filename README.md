@@ -26,110 +26,7 @@ plugins {
 
 ## Configuration
 
-### General config
-
-These are the base options to set when using construo.
-
-```kotlin
-construo {
-    // name of the executable
-    name.set("game")
-    // human-readable name, used for example in the `.app` name for macOS
-    humanName.set("Game")
-    // Optional, defaults to application.mainClass or jar task main class
-    mainClass.set("io.github.fourlastor.gdx.Main")
-    // Optional, defaults to $buildDir/construo/dist
-    // where to put the packaged zips
-    outputDir.set(rootProject.file("dist"))
-    // Optional, an alternative jar task name to base the build upon
-    jarTask.set("myJarTaskName")
-    // Optional, a folder to use as the root in the zip output file
-    zipFolder.set("game-v1.0.0")
-    // Optional tasks which must run before every package task
-    prePackageTasks.addAll("generateAssets")
-    // Optional local files to include, mapped to their package-relative path
-    packageFiles.set(mapOf(
-        "runtime/common.txt" to layout.projectDirectory.file("assets/common.txt"),
-    ))
-}
-```
-
-### JLink options
-
-You can customize how the minimized image is generated with the `jlink` block.
-
-```kotlin
-construo {
-    jlink {
-        // add arbitrary modules to be included when running jlink
-        modules.addAll("jdk.zipfs")
-        // guess the modules from the jar using jdeps, defaults to true
-        guessModulesFromJar.set(false)
-        // include default crypto modules, defaults to true
-        includeDefaultCryptoModules.set(false)
-    }
-}
-```
-
-### Roast options
-
-Construo uses [roast](https://github.com/fourlastor-alexandria/roast/) to run the application, a few options can be specified and will be set in its config.json.
-
-```kotlin
-construo {
-    roast {
-        // Roast release coordinates, defaults to v1.8.0 on GitHub Releases
-        version.set("v1.8.0")
-        baseUrl.set("https://github.com/fourlastor-alexandria/roast/releases/download")
-        // MacOS only, whether to run the jvm on the main thread, defaults to true
-        runOnFirstThread.set(false)
-        // use ZGC garbage collector, defaults to true
-        useZgc.set(false)
-        // use the main class as the context class loader, defaults to false, useful for compose apps
-        useMainAsContextClassLoader.set(true)
-        // vm startup options
-        vmArgs.addAll("-Xmx1G")
-    }
-}
-```
-
-### Defining targets
-
-Targets define the output bundles Construo will generate. Each target must define its architecture and a JDK URL (a JRE is not sufficient). Optional SHA-256 digests can pin the JDK and Roast downloads; when configured, each digest is verified before its archive is extracted.
-
-By default, packaging tools such as `jlink` and `jdeps` come from the host JDK for compatibility. Set `packagingToolJdk` to `Target.PackagingToolJdk.TARGET_JDK` to run the tools from the downloaded target JDK when its operating system and architecture are executable on the build host. `archiveFile` can override the complete output ZIP path for a target. A target-specific `roastUrl` can override the URL derived from the global Roast coordinates.
-
-#### Windows
-
-Windows targets support only the X86_64 architecture.
-
-The `useGpuHint` option specifies whether the packaged app will use the discrete GPU in hybrid systems (defaults to `true`).
-
-The `useConsole` option specifies whether the packaged app will print output to a terminal (defaults to `false`). Note that `useConsole` overrides `useGpuHint`.
-
-The `icon` option specifies an icon to be used for the executable, this must be a PNG image.
-
-The executable uses UTF-8 as its code page on Windows 10 1903 and later, so the app also starts from a folder with characters outside the system code page, such as Cyrillic on a Western European Windows. This needs a target JDK of at least 11.0.17, 17.0.5 or 19, as older updates garble any non-ASCII path.
-
-#### Macos
-
-Mac-specific options are mainly used to generate key-value pairs for the Info.plist file. For more information see https://developer.apple.com/documentation/bundleresources/information-property-list
-
-The `identifier` option is mandatory when building an app bundle.
-
-Set `appBundle` to `false` to package a raw macOS command-line executable and its runtime at the root of the archive instead of generating a `.app` bundle. It defaults to `true`.
-
-Optional but highly recommended are `buildNumber` and `versionNumber`. They are both used for the Info.plist file. buildNumber is for CFBundleVersion, versionNumber is for CFBundleShortVersionString 
-
-An icon can be optionally specified with `macOsIcon` on each target.
-
-Human-readable copyright notice can be added with `copyright` option.
-
-To define app category use `categoryName` option. For possible values see https://developer.apple.com/documentation/bundleresources/information-property-list/lsapplicationcategorytype
-
-If you need any other key-value pairs in your Info.plist, use `additionalInfoFile` option. This should point to an xml file containing key-value pairs, formatted as they are in the Info.plist file.
-
-Optional `entitlementsFile` can be used to pick a file to define entitlements. This file will be copied into the app bundle and renamed to myAppName.entitlements . For possible values see https://developer.apple.com/documentation/bundleresources/entitlements
+A typical configuration, with one target per operating system. Every option is described in the tables below.
 
 <details open>
 <summary>Kotlin DSL</summary>
@@ -138,46 +35,31 @@ Optional `entitlementsFile` can be used to pick a file to define entitlements. T
 import io.github.fourlastor.construo.Target
 
 construo {
+    name.set("game")
+    humanName.set("Game")
+    jlink {
+        modules.addAll("jdk.zipfs")
+    }
+    roast {
+        vmArgs.addAll("-Xmx1G")
+    }
     targets {
         create<Target.Linux>("linuxX64") {
             architecture.set(Target.Architecture.X86_64)
             jdkUrl.set("https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.11%2B9/OpenJDK17U-jdk_x64_linux_hotspot_17.0.11_9.tar.gz")
-            jdkSha256.set("<jdk-sha256>")
-            roastSha256.set("<roast-sha256>")
         }
         create<Target.MacOs>("macM1") {
             architecture.set(Target.Architecture.AARCH64)
             jdkUrl.set("https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.11%2B9/OpenJDK17U-jdk_aarch64_mac_hotspot_17.0.11_9.tar.gz")
-            jdkSha256.set("<jdk-sha256>")
-            roastSha256.set("<roast-sha256>")
-            // macOS needs an identifier
             identifier.set("io.github.fourlastor.Game")
-            // Optional but highly recommended; app version number
             buildNumber.set("1.0.0")
             versionNumber.set("1.0")
-            // Optional: icon for macOS
             macIcon.set(project.file("path/to/mac-icon.icns"))
-            // Optional: set copyright
-            copyright.set("© 2025 Fourlastor")
-            // Optional: set application category
-            categoryName.set("public.app-category.developer-tools")
-            // Optional: file to be used as entitlements file.
-            entitlementsFile.set(project.file("path/to/mac-entitlements.xml"))
-            // Optional: an xml file containing additional key-value pairs to be added to the Info.plist file
-            additionalInfoFile.set(project.file("path/to/mac-additional.xml"))
         }
         create<Target.Windows>("winX64") {
             architecture.set(Target.Architecture.X86_64)
             jdkUrl.set("https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.11%2B9/OpenJDK17U-jdk_x64_windows_hotspot_17.0.11_9.zip")
-            jdkSha256.set("<jdk-sha256>")
-            roastSha256.set("<roast-sha256>")
-            // use executable with GPU hints, defaults to true
-            useGpuHint.set(false)
-            // Optional tasks and files used only by this target
-            prePackageTasks.add("generateWindowsAssets")
-            packageFiles.set(mapOf(
-                "runtime/windows.dll" to layout.projectDirectory.file("assets/windows.dll"),
-            ))
+            icon.set(project.file("path/to/icon.png"))
         }
     }
 }
@@ -191,56 +73,135 @@ construo {
 import io.github.fourlastor.construo.Target
 
 construo {
+    name.set("game")
+    humanName.set("Game")
+    jlink {
+        modules.addAll("jdk.zipfs")
+    }
+    roast {
+        vmArgs.addAll("-Xmx1G")
+    }
     targets.configure {
         create("linuxX64", Target.Linux) {
             architecture.set(Target.Architecture.X86_64)
             jdkUrl.set("https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.11%2B9/OpenJDK17U-jdk_x64_linux_hotspot_17.0.11_9.tar.gz")
-            jdkSha256.set("<jdk-sha256>")
-            roastSha256.set("<roast-sha256>")
         }
         create("macM1", Target.MacOs) {
             architecture.set(Target.Architecture.AARCH64)
             jdkUrl.set("https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.11%2B9/OpenJDK17U-jdk_aarch64_mac_hotspot_17.0.11_9.tar.gz")
-            jdkSha256.set("<jdk-sha256>")
-            roastSha256.set("<roast-sha256>")
-            // macOS needs an identifier
             identifier.set("io.github.fourlastor.Game")
-            // Optional but highly recommended; app version number
-            def projectVersionNumber = project.properties.getOrDefault("version","1.0.0").toString()
+            def projectVersionNumber = project.properties.getOrDefault("version", "1.0.0").toString()
             buildNumber.set(projectVersionNumber)
             versionNumber.set(projectVersionNumber)
-            // Optional: icon for macOS
             macIcon.set(project.file("path/to/mac-icon.icns"))
-            // Optional: set copyright
-            copyright.set("© 2025 Fourlastor")
-            // Optional: set application category
-            categoryName.set("public.app-category.developer-tools")
-            // Optional: file to be used as entitlements file.
-            entitlementsFile.set(project.file("path/to/mac-entitlements.xml"))
-            // Optional: an xml file containing additional key-value pairs to be added to the Info.plist file
-            additionalInfoFile.set(project.file("path/to/mac-additional.xml"))
         }
         create("winX64", Target.Windows) {
             architecture.set(Target.Architecture.X86_64)
             jdkUrl.set("https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.11%2B9/OpenJDK17U-jdk_x64_windows_hotspot_17.0.11_9.zip")
-            jdkSha256.set("<jdk-sha256>")
-            roastSha256.set("<roast-sha256>")
-            // use executable with GPU hints, defaults to true
-            useGpuHint.set(false)
-            // Optional tasks and files used only by this target
-            prePackageTasks.add("generateWindowsAssets")
-            packageFiles.set([
-                "runtime/windows.dll": layout.projectDirectory.file("assets/windows.dll"),
-            ])
+            icon.set(project.file("path/to/icon.png"))
         }
     }
 }
 ```
 </details>
 
+### Global and per-target options
+
+Some options can be set both in the `construo` block and on a target. A target's value takes precedence:
+
+- `jarTask`: the target's value, then the global one, then `shadowJar` if it exists, then `jar`.
+- `mainClass`: the target's value, then the global one, which defaults to `application.mainClass` when the `application` plugin is applied, then the `Main-Class` attribute of the jar's manifest.
+- `prePackageTasks` and `packageFiles`: the global and target values are combined. If both map the same path in `packageFiles`, the target's file is used.
+- `roastUrl`: the target's value, then a URL built from `roast.baseUrl` and `roast.version`.
+
+### General options
+
+Set directly in the `construo` block.
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `name` | `String` | required | Name of the executable. |
+| `humanName` | `String` | required for macOS | Human-readable name, used for the `.app` bundle and its `Info.plist`. |
+| `mainClass` | `String` | see [precedence](#global-and-per-target-options) | Main class of the app. Also settable per target. |
+| `jarTask` | `String` | see [precedence](#global-and-per-target-options) | Name of the task producing the app jar, a `Jar` or ProGuard task. Also settable per target. |
+| `outputDir` | `Directory` | `build/construo/dist` | Where the packaged ZIPs are written. |
+| `zipFolder` | `String` | none | A folder to use as the root inside the ZIPs. |
+| `prePackageTasks` | `List<String>` | empty | Tasks which must run before every package task. Combined with the target's. |
+| `packageFiles` | `Map<String, RegularFile>` | empty | Local files to include, keyed by their path inside the package. Combined with the target's. |
+| `info` | `String` | `humanName` | macOS only, the `CFBundleGetInfoString` value in `Info.plist`. |
+| `jdkRoot` | `Directory` | the JDK running Gradle | Host JDK whose `jlink` and `jdeps` package the targets. |
+
+### JLink options
+
+Set in the `jlink` block, they control how the minimized runtime is generated.
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `modules` | `List<String>` | empty | Extra modules to include. |
+| `guessModulesFromJar` | `Boolean` | `true` | Find the modules the jar needs with `jdeps`. |
+| `includeDefaultCryptoModules` | `Boolean` | `true` | Include the default crypto modules. |
+| `multiReleaseVersion` | `String` | the packaging JDK's version | Version passed to `jdeps --multi-release` when guessing modules. |
+
+### Roast options
+
+Construo uses [roast](https://github.com/fourlastor-alexandria/roast/) to run the application. These options are set in the `roast` block and end up in its config.json.
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `version` | `String` | `v1.8.0` | Roast release to download. |
+| `baseUrl` | `String` | `https://github.com/fourlastor-alexandria/roast/releases/download` | Where roast releases are downloaded from. |
+| `runOnFirstThread` | `Boolean` | `true` | macOS only, run the JVM on the main thread. |
+| `useZgc` | `Boolean` | `true` | Use the ZGC garbage collector where the OS supports it. |
+| `useMainAsContextClassLoader` | `Boolean` | `false` | Use the main class's class loader as the context class loader, useful for Compose apps. |
+| `vmArgs` | `List<String>` | empty | JVM startup options. |
+
+### Target options
+
+Targets define the output bundles Construo will generate, and are created in the `targets` block as `Target.Linux`, `Target.MacOs` or `Target.Windows`. These options apply to every target.
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `architecture` | `Target.Architecture` | required | `X86_64` or `AARCH64`. |
+| `jdkUrl` | `String` | required | URL of the target JDK archive. It must be a full JDK with a `jmods` folder, a JRE is not enough. |
+| `jdkSha256` | `String` | none | SHA-256 the JDK archive must match before it's extracted. |
+| `roastUrl` | `String` | see [precedence](#global-and-per-target-options) | Overrides the URL roast is downloaded from. |
+| `roastSha256` | `String` | none | SHA-256 the roast archive must match before it's extracted. |
+| `jarTask` | `String` | the global `jarTask` | Jar task for this target, see [precedence](#global-and-per-target-options). |
+| `mainClass` | `String` | the global `mainClass` | Main class for this target, see [precedence](#global-and-per-target-options). |
+| `packagingToolJdk` | `Target.PackagingToolJdk` | `HOST_JDK` | Where `jlink` and `jdeps` come from. `TARGET_JDK` runs them from the downloaded target JDK, when its OS and architecture can run on the build host. |
+| `archiveFile` | `RegularFile` | `<outputDir>/<name>-<target>.zip` | Complete path of this target's output ZIP. |
+| `prePackageTasks` | `List<String>` | empty | Tasks which must run before this target's package task. |
+| `packageFiles` | `Map<String, RegularFile>` | empty | Files to include only in this target's package. |
+
+#### Windows
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `icon` | `RegularFile` | none | Icon for the executable, a PNG image. |
+| `useGpuHint` | `Boolean` | `true` | Ask hybrid systems to run the app on the discrete GPU. |
+| `useConsole` | `Boolean` | `false` | Use a console executable, so the app prints output to a terminal. Overrides `useGpuHint`. |
+
+The executable uses UTF-8 as its code page on Windows 10 1903 and later, so the app also starts from a folder with characters outside the system code page, such as Cyrillic on a Western European Windows. This needs a target JDK of at least 11.0.17, 17.0.5 or 19, as older updates garble any non-ASCII path.
+
+#### macOS
+
+Most of these options become key-value pairs in the [Info.plist file](https://developer.apple.com/documentation/bundleresources/information-property-list).
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `identifier` | `String` | required for app bundles | The bundle identifier. |
+| `appBundle` | `Boolean` | `true` | Generate a `.app` bundle. With `false`, the archive holds a raw command-line executable and its runtime at its root. |
+| `versionNumber` | `String` | none, recommended | `CFBundleShortVersionString`. |
+| `buildNumber` | `String` | none, recommended | `CFBundleVersion`. |
+| `macIcon` | `RegularFile` | none | Icon for the app bundle, an `.icns` file. |
+| `copyright` | `String` | none | Human-readable copyright notice. |
+| `categoryName` | `String` | none | The [app category](https://developer.apple.com/documentation/bundleresources/information-property-list/lsapplicationcategorytype). |
+| `entitlementsFile` | `RegularFile` | none | [Entitlements](https://developer.apple.com/documentation/bundleresources/entitlements) file, copied into the bundle as `<humanName>.entitlements`. |
+| `additionalInfoFile` | `RegularFile` | none | XML file with extra key-value pairs for `Info.plist`, formatted as they are in that file. |
+
 ### Using ProGuard
 
-You can set a `ProguardTask` as the `jarTask` name, in that case, you will also have to set `mainClass` to the main class name (see [general config](#general-config)).
+You can set a `ProguardTask` as the `jarTask` name, globally or on a target. In that case you also have to set `mainClass`, since it can't be read from the jar's manifest.
 
 ### Packaging the targets
 

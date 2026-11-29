@@ -33,6 +33,7 @@ import org.gradle.api.plugins.JavaPlugin;
 import org.gradle.api.provider.Property;
 import org.gradle.api.tasks.OutputDirectory;
 import org.gradle.api.tasks.OutputFile;
+import org.gradle.api.tasks.bundling.Jar;
 import org.gradle.testkit.runner.GradleRunner;
 import org.gradle.testfixtures.ProjectBuilder;
 import org.junit.Rule;
@@ -46,6 +47,8 @@ public class ConstruoPluginContractTest {
 
     @Test
     public void exposesTheDistributionContract() throws Exception {
+        assertGetter(Target.class, "getJarTask");
+        assertGetter(Target.class, "getMainClass");
         assertGetter(Target.class, "getJdkSha256");
         assertGetter(Target.class, "getRoastUrl");
         assertGetter(Target.class, "getRoastSha256");
@@ -78,6 +81,29 @@ public class ConstruoPluginContractTest {
 
         property(target, "getRoastUrl", Property.class).set("https://mirror.example.test/pinned.zip");
         assertEquals("https://mirror.example.test/pinned.zip", download.getSrc().get());
+    }
+
+    @Test
+    public void jarTaskAndMainClassAreTargetOverridable() throws Exception {
+        Project project = newProject();
+        ConstruoPluginExtension extension = extension(project);
+        project.getTasks().register("otherJar", Jar.class, jar -> jar.getArchiveFileName().set("other.jar"));
+        createLinuxTarget(extension, "linuxX64");
+        Target.Linux overridden = createLinuxTarget(extension, "linuxArm64");
+        overridden.getArchitecture().set(Target.Architecture.AARCH64);
+        overridden.getJarTask().set("otherJar");
+        overridden.getMainClass().set("example.OtherMain");
+
+        Task defaults = project.getTasks().getByName("roastLinuxX64");
+        Task custom = project.getTasks().getByName("roastLinuxArm64");
+
+        assertEquals(
+                project.getTasks().named("jar", Jar.class).get().getArchiveFile().get().getAsFile(),
+                property(defaults, "getJarFile", RegularFileProperty.class).get().getAsFile());
+        assertEquals("example.Main", property(defaults, "getMainClassName", Property.class).get());
+        assertEquals("other.jar", property(custom, "getJarFile", RegularFileProperty.class).get().getAsFile().getName());
+        assertEquals("example.OtherMain", property(custom, "getMainClassName", Property.class).get());
+        assertTrue(taskDependencyNames(project.getTasks().getByName("createRuntimeImageLinuxArm64")).contains("otherJar"));
     }
 
     @Test

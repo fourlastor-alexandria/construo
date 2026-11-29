@@ -75,8 +75,10 @@ interface RoastOptions {
 interface Target : Named {
 
     val architecture: Property<Architecture>
+    val jarTask: Property<String>
     val jdkUrl: Property<String>
     val jdkSha256: Property<String>
+    val mainClass: Property<String>
     val roastUrl: Property<String>
     val roastSha256: Property<String>
     val archiveFile: RegularFileProperty
