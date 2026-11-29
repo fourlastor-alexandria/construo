@@ -99,11 +99,11 @@ class ConstruoPlugin : Plugin<Project> {
                 if (it == Target.PackagingToolJdk.TARGET_JDK) jdkTargetRoot else runningJdkRoot
             }
 
-            val selectedTask = pluginExtension.jarTask
+            val selectedTask = target.jarTask.orElse(pluginExtension.jarTask)
                 .map { tasks.getByName(it) }
                 .orElse(project.provider { (tasks.findByName("shadowJar") ?: tasks.findByName("jar")) })
 
-            val mainClass = pluginExtension.mainClass.orElse(
+            val mainClass = target.mainClass.orElse(pluginExtension.mainClass).orElse(
                 selectedTask.map {
                     if (it is Jar) {
                         it.manifest.attributes["Main-Class"] as String
