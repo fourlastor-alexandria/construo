@@ -37,6 +37,7 @@ import org.gradle.api.tasks.bundling.Jar;
 import org.gradle.testkit.runner.GradleRunner;
 import org.gradle.testfixtures.ProjectBuilder;
 import org.junit.Rule;
+import proguard.gradle.ProGuardTask;
 import org.junit.Test;
 import org.junit.Assume;
 import org.junit.rules.TemporaryFolder;
@@ -104,6 +105,62 @@ public class ConstruoPluginContractTest {
         assertEquals("other.jar", property(custom, "getJarFile", RegularFileProperty.class).get().getAsFile().getName());
         assertEquals("example.OtherMain", property(custom, "getMainClassName", Property.class).get());
         assertTrue(taskDependencyNames(project.getTasks().getByName("createRuntimeImageLinuxArm64")).contains("otherJar"));
+    }
+
+    @Test
+    public void jarTaskCanBeAnyTaskWithOneJarOutput() throws Exception {
+        Project project = newProject();
+        ConstruoPluginExtension extension = extension(project);
+        File shrunk = new File(project.getProjectDir(), "build/shrunk.jar");
+        project.getTasks().register("shrink", task -> {
+            task.getOutputs().file(shrunk);
+            task.getOutputs().file(new File(project.getProjectDir(), "build/mapping.txt"));
+        });
+        createLinuxTarget(extension, "linuxX64").getJarTask().set("shrink");
+
+        Task roast = project.getTasks().getByName("roastLinuxX64");
+
+        assertEquals(shrunk, property(roast, "getJarFile", RegularFileProperty.class).get().getAsFile());
+        assertTrue(taskDependencyNames(project.getTasks().getByName("createRuntimeImageLinuxX64")).contains("shrink"));
+    }
+
+    @Test
+    public void proguardTaskOutputJarIsUsed() throws Exception {
+        Project project = newProject();
+        ConstruoPluginExtension extension = extension(project);
+        File shrunk = new File(project.getProjectDir(), "build/proguard.jar");
+        project.getTasks().register("proguard", ProGuardTask.class, task -> {
+            try {
+                task.outjars(shrunk);
+                task.printmapping(new File(project.getProjectDir(), "build/mapping.txt"));
+            } catch (Exception error) {
+                throw new AssertionError(error);
+            }
+        });
+        extension.getJarTask().set("proguard");
+        createLinuxTarget(extension, "linuxX64");
+
+        Task roast = project.getTasks().getByName("roastLinuxX64");
+
+        assertEquals(shrunk, property(roast, "getJarFile", RegularFileProperty.class).get().getAsFile());
+    }
+
+    @Test
+    public void jarTaskWithoutOneJarOutputFails() throws Exception {
+        Project project = newProject();
+        ConstruoPluginExtension extension = extension(project);
+        project.getTasks().register("noJar", task -> task.getOutputs().file(new File(project.getProjectDir(), "build/out.txt")));
+        createLinuxTarget(extension, "linuxX64").getJarTask().set("noJar");
+
+        Task roast = project.getTasks().getByName("roastLinuxX64");
+
+        Throwable failure = assertThrows(
+                Throwable.class, () -> property(roast, "getJarFile", RegularFileProperty.class).get());
+        StringBuilder messages = new StringBuilder();
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            messages.append(cause.getMessage()).append('\n');
+        }
+        assertTrue(messages.toString(), messages.toString().contains("declare exactly one .jar output, it declares none"));
     }
 
     @Test

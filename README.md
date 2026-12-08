@@ -123,7 +123,7 @@ Set directly in the `construo` block.
 | `name` | `String` | required | Name of the executable. |
 | `humanName` | `String` | required for macOS | Human-readable name, used for the `.app` bundle and its `Info.plist`. |
 | `mainClass` | `String` | see [precedence](#global-and-per-target-options) | Main class of the app. Also settable per target. |
-| `jarTask` | `String` | see [precedence](#global-and-per-target-options) | Name of the task producing the app jar, a `Jar` or ProGuard task. Also settable per target. |
+| `jarTask` | `String` | see [precedence](#global-and-per-target-options) | Name of the task producing the app jar, see [custom jar tasks](#custom-jar-tasks). Also settable per target. |
 | `outputDir` | `Directory` | `build/construo/dist` | Where the packaged ZIPs are written. |
 | `zipFolder` | `String` | none | A folder to use as the root inside the ZIPs. |
 | `prePackageTasks` | `List<String>` | empty | Tasks which must run before every package task. Combined with the target's. |
@@ -199,9 +199,9 @@ Most of these options become key-value pairs in the [Info.plist file](https://de
 | `entitlementsFile` | `RegularFile` | none | [Entitlements](https://developer.apple.com/documentation/bundleresources/entitlements) file, copied into the bundle as `<humanName>.entitlements`. |
 | `additionalInfoFile` | `RegularFile` | none | XML file with extra key-value pairs for `Info.plist`, formatted as they are in that file. |
 
-### Using ProGuard
+### Custom jar tasks
 
-You can set a `ProguardTask` as the `jarTask` name, globally or on a target. In that case you also have to set `mainClass`, since it can't be read from the jar's manifest.
+`jarTask` can name a `Jar` task, or any other task that declares exactly one `.jar` file among its outputs, such as a ProGuard or [gr8](https://github.com/GradleUp/gr8) task. Other outputs, like mapping files, are ignored. For a task that isn't a `Jar` task you also have to set `mainClass`, globally or on the target, since it can't be read from the jar's manifest.
 
 ### Packaging the targets
 

@@ -11,6 +11,7 @@ import io.github.fourlastor.construo.task.macos.GeneratePlist
 import io.github.fourlastor.construo.task.windows.ReplaceWinIconTask
 import org.gradle.api.Plugin
 import org.gradle.api.Project
+import org.gradle.api.Task
 import org.gradle.api.file.Directory
 import org.gradle.api.plugins.ApplicationPlugin
 import org.gradle.api.plugins.JavaApplication
@@ -19,7 +20,6 @@ import org.gradle.api.tasks.Copy
 import org.gradle.api.tasks.TaskProvider
 import org.gradle.jvm.tasks.Jar
 import org.gradle.kotlin.dsl.getByType
-import proguard.gradle.ProGuardTask
 import java.io.File
 
 class ConstruoPlugin : Plugin<Project> {
@@ -114,10 +114,10 @@ class ConstruoPlugin : Plugin<Project> {
             )
 
             val jarFileLocation = selectedTask.flatMap {
-                when (it) {
-                    is Jar -> it.archiveFile
-                    is ProGuardTask -> project.layout.file(project.provider { it.outJarFileCollection.first() })
-                    else -> throw IllegalStateException("Only supported custom task types are Jar and ProguardTask, it was ${it.javaClass}")
+                if (it is Jar) {
+                    it.archiveFile
+                } else {
+                    project.layout.file(project.provider { singleJarOutput(it) })
                 }
             }
 
@@ -363,6 +363,15 @@ class ConstruoPlugin : Plugin<Project> {
                 }
             }
         }
+    }
+
+    // Tasks such as ProGuard or gr8 declare the shrunk jar among their outputs, next to files like mappings
+    private fun singleJarOutput(task: Task): File {
+        val jars = task.outputs.files.filter { it.name.endsWith(".jar") }.files
+        return jars.singleOrNull() ?: throw IllegalStateException(
+            "The jar task ${task.name} must be a Jar task or declare exactly one .jar output, it declares " +
+                if (jars.isEmpty()) "none" else jars.joinToString(),
+        )
     }
 
     companion object {

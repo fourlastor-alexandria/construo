@@ -77,8 +77,8 @@ dependencies {
     implementation(libs.square.okhttp)
     implementation(libs.xmlBuilder)
     implementation(libs.kotlinx.serialization)
-    compileOnly(libs.guardsquare.proguard)
     implementation(libs.gdx.jnigen.loader)
     testImplementation(gradleTestKit())
+    testImplementation(libs.guardsquare.proguard)
     testImplementation("junit:junit:4.13.2")
 }
