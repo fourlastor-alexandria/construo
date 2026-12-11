@@ -34,6 +34,7 @@ import org.gradle.api.provider.Property;
 import org.gradle.api.tasks.OutputDirectory;
 import org.gradle.api.tasks.OutputFile;
 import org.gradle.api.tasks.bundling.Jar;
+import org.gradle.testkit.runner.BuildResult;
 import org.gradle.testkit.runner.GradleRunner;
 import org.gradle.testfixtures.ProjectBuilder;
 import org.junit.Rule;
@@ -143,6 +144,40 @@ public class ConstruoPluginContractTest {
         Task roast = project.getTasks().getByName("roastLinuxX64");
 
         assertEquals(shrunk, property(roast, "getJarFile", RegularFileProperty.class).get().getAsFile());
+    }
+
+    @Test
+    public void jarTaskOutputCanDependOnAnotherTaskOutput() throws Exception {
+        File project = temporaryFolder.newFolder();
+        Files.write(new File(project, "settings.gradle").toPath(), "rootProject.name = 'probe'\n".getBytes(StandardCharsets.UTF_8));
+        String buildScript =
+                "import io.github.fourlastor.construo.Target\n"
+                        + "plugins { id 'java'; id 'io.github.fourlastor.construo' }\n"
+                        + "def input = tasks.named('jar', Jar)\n"
+                        + "tasks.register('shrink') {\n"
+                        + "  inputs.files(input)\n"
+                        + "  outputs.file(input.flatMap { it.archiveFile }.map { it.asFile.path.replace('.jar', '-min.jar') })\n"
+                        + "}\n"
+                        + "construo {\n"
+                        + "  name = 'probe'\n"
+                        + "  mainClass = 'example.Main'\n"
+                        + "  jarTask = 'shrink'\n"
+                        + "  targets.create('linuxX64', Target.Linux) {\n"
+                        + "    architecture = Target.Architecture.X86_64\n"
+                        + "    jdkUrl = 'https://not-used.example.test/jdk.zip'\n"
+                        + "  }\n"
+                        + "}\n";
+        Files.write(new File(project, "build.gradle").toPath(), buildScript.getBytes(StandardCharsets.UTF_8));
+
+        BuildResult result = GradleRunner.create()
+                .withProjectDir(project)
+                .withPluginClasspath()
+                .withArguments("roastLinuxX64", "--dry-run")
+                .build();
+
+        String output = result.getOutput();
+        assertTrue(output, output.indexOf(":jar SKIPPED") < output.indexOf(":shrink SKIPPED"));
+        assertTrue(output, output.indexOf(":shrink SKIPPED") < output.indexOf(":roastLinuxX64 SKIPPED"));
     }
 
     @Test

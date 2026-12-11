@@ -99,9 +99,9 @@ class ConstruoPlugin : Plugin<Project> {
                 if (it == Target.PackagingToolJdk.TARGET_JDK) jdkTargetRoot else runningJdkRoot
             }
 
-            val selectedTask = target.jarTask.orElse(pluginExtension.jarTask)
-                .map { tasks.getByName(it) }
-                .orElse(project.provider { (tasks.findByName("shadowJar") ?: tasks.findByName("jar")) })
+            val selectedTaskName = target.jarTask.orElse(pluginExtension.jarTask)
+                .orElse(project.provider { if (tasks.findByName("shadowJar") != null) "shadowJar" else "jar" })
+            val selectedTask = selectedTaskName.map { tasks.getByName(it) }
 
             val mainClass = target.mainClass.orElse(pluginExtension.mainClass).orElse(
                 selectedTask.map {
@@ -113,11 +113,13 @@ class ConstruoPlugin : Plugin<Project> {
                 },
             )
 
-            val jarFileLocation = selectedTask.flatMap {
-                if (it is Jar) {
-                    it.archiveFile
+            // Task providers name their task as producer, so Gradle wires the dependency without reading the
+            // outputs, which may be derived from tasks that haven't run yet
+            val jarFileLocation = selectedTaskName.flatMap { name ->
+                if (tasks.getByName(name) is Jar) {
+                    tasks.named(name, Jar::class.java).flatMap { it.archiveFile }
                 } else {
-                    project.layout.file(project.provider { singleJarOutput(it) })
+                    tasks.named(name).map { project.layout.projectDirectory.file(singleJarOutput(it).absolutePath) }
                 }
             }
 
