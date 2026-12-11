@@ -23,7 +23,7 @@ jobs:
         run: ./gradlew check
         working-directory: ./construo
       - name: Build test project
-        run: ./gradlew test:packageLinuxX64 test:packageMacM1 test:packageMacX64 test:packageWinX64
+        run: ./gradlew --configuration-cache test:packageLinuxX64 test:packageMacM1 test:packageMacX64 test:packageWinX64
       - name: Artifact upload
         uses: actions/upload-artifact@v6
         with:
@@ -59,7 +59,7 @@ jobs:
         run: ./gradlew check
         working-directory: ./construo
       - name: Package Windows with target JDK tools
-        run: ./gradlew test:packageWinX64 -PuseTargetJdkTools=true
+        run: ./gradlew --configuration-cache test:packageWinX64 -PuseTargetJdkTools=true
       # Ж isn't in the runner's code page, so this only starts if roast's UTF-8 manifest survives packaging
       - name: Extract and launch Windows package
         shell: pwsh
