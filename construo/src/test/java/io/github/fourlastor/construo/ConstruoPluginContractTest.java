@@ -181,6 +181,60 @@ public class ConstruoPluginContractTest {
     }
 
     @Test
+    public void packageTasksWorkWithTheConfigurationCache() throws Exception {
+        File project = temporaryFolder.newFolder();
+        Files.write(new File(project, "settings.gradle").toPath(), "rootProject.name = 'probe'\n".getBytes(StandardCharsets.UTF_8));
+        Files.write(new File(project, "icon.png").toPath(), new byte[0]);
+        String buildScript =
+                "import io.github.fourlastor.construo.Target\n"
+                        + "plugins { id 'java'; id 'io.github.fourlastor.construo' }\n"
+                        + "abstract class Shrink extends DefaultTask {\n"
+                        + "  @InputFile abstract RegularFileProperty getInput()\n"
+                        + "  @OutputFile abstract RegularFileProperty getOutput()\n"
+                        + "  @TaskAction void run() {}\n"
+                        + "}\n"
+                        + "def jar = tasks.named('jar', Jar)\n"
+                        + "tasks.register('shrink', Shrink) {\n"
+                        + "  input = jar.flatMap { it.archiveFile }\n"
+                        // Named after a setting of the jar task, not its output, which the cache can't store
+                        + "  output = layout.buildDirectory.file(jar.flatMap { it.archiveFileName }.map { 'shrunk/' + it })\n"
+                        + "}\n"
+                        + "construo {\n"
+                        + "  name = 'probe'\n"
+                        + "  mainClass = 'example.Main'\n"
+                        + "  targets {\n"
+                        + "    create('linuxX64', Target.Linux) {\n"
+                        + "      architecture = Target.Architecture.X86_64\n"
+                        + "      jdkUrl = 'https://not-used.example.test/linux.zip'\n"
+                        + "    }\n"
+                        + "    create('macM1', Target.MacOs) {\n"
+                        + "      architecture = Target.Architecture.AARCH64\n"
+                        + "      identifier = 'io.github.fourlastor.Probe'\n"
+                        + "      jdkUrl = 'https://not-used.example.test/mac.zip'\n"
+                        + "    }\n"
+                        + "    create('winX64', Target.Windows) {\n"
+                        + "      architecture = Target.Architecture.X86_64\n"
+                        + "      jdkUrl = 'https://not-used.example.test/win.zip'\n"
+                        + "      icon = file('icon.png')\n"
+                        + "      jarTask = 'shrink'\n"
+                        + "    }\n"
+                        + "  }\n"
+                        + "}\n";
+        Files.write(new File(project, "build.gradle").toPath(), buildScript.getBytes(StandardCharsets.UTF_8));
+        GradleRunner runner = GradleRunner.create()
+                .withProjectDir(project)
+                .withPluginClasspath()
+                .withArguments(
+                        "packageLinuxX64", "packageMacM1", "packageWinX64", "--dry-run", "--configuration-cache");
+
+        String stored = runner.build().getOutput();
+        String reused = runner.build().getOutput();
+
+        assertTrue(stored, stored.contains("Configuration cache entry stored."));
+        assertTrue(reused, reused.contains("Configuration cache entry reused."));
+    }
+
+    @Test
     public void jarTaskWithoutOneJarOutputFails() throws Exception {
         Project project = newProject();
         ConstruoPluginExtension extension = extension(project);

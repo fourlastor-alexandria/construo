@@ -203,6 +203,24 @@ Most of these options become key-value pairs in the [Info.plist file](https://de
 
 `jarTask` can name a `Jar` task, or any other task that declares exactly one `.jar` file among its outputs, such as a ProGuard or [gr8](https://github.com/GradleUp/gr8) task. Other outputs, like mapping files, are ignored. For a task that isn't a `Jar` task you also have to set `mainClass`, globally or on the target, since it can't be read from the jar's manifest.
 
+Construo supports the [configuration cache](https://docs.gradle.org/current/userguide/configuration_cache.html). To use it with a custom jar task, two things in the task's own configuration matter:
+
+- Give its output jar a fixed path, or one built from another task's settings, such as `archiveFileName`. The configuration cache can't store a task that consumes an output whose path is mapped from another task's output file, such as `archiveFile`. This is a Gradle limitation: Gradle's own `Copy` and `Zip` tasks fail the same way.
+- For ProGuard, pass the input jar as a file, `injars(tasks.jar.flatMap { it.archiveFile })`, not as the task, `injars(tasks.jar)`. `ProGuardTask` keeps whatever it's given, and the configuration cache can't store a task object.
+
+```kotlin
+val proguard = tasks.register<ProGuardTask>("proguard") {
+    injars(tasks.jar.flatMap { it.archiveFile })
+    outjars(layout.buildDirectory.file("proguard/game.jar"))
+    // ...
+}
+
+construo {
+    mainClass.set(application.mainClass)
+    jarTask.set(proguard.name)
+}
+```
+
 ### Packaging the targets
 
 Each defined target will generate a `packageXXX` task, where `XXX` is the capitalized name of the target (for example: `packageLinuxX64`). Running the task will produce a ZIP inside the `outputDir` folder containing the fully packaged app, unless that target sets an explicit `archiveFile`.

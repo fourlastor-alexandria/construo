@@ -1,5 +1,6 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
+import org.gradle.plugin.compatibility.compatibility
 
 plugins {
     `kotlin-dsl`
@@ -68,6 +69,11 @@ gradlePlugin {
             displayName = "Construo"
             description = "A plugin to package JVM applications across systems"
             tags = listOf("jlink", "runtime", "package")
+            compatibility {
+                features {
+                    configurationCache = true
+                }
+            }
         }
     }
 }
